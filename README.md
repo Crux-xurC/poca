@@ -121,6 +121,9 @@ Keep secrets out of URLs; bookmarks are not encrypted.
 - A row is grey when one of its ports is in use by something Poca did not start; Poca checks again when start is pressed.
 - Start puts the program in its own session (`setsid`). Stop sends TERM to the group, then KILL after 10 seconds. Poca stops
   only what it started — and **closing Poca's last window stops everything Poca started**.
+  Only that: Poca ending any other way (logging out with its window open, Poca killed) leaves them running in their
+  sessions, holding their ports, and `127.0.0.1` is shared by every user of the machine. Stop them in box before Poca ends
+  (`poca://home` says so); what is left, `pgrep -u $USER -af <the program>` shows and `pkill` stops.
 - A program that ended by itself shows its exit status and its log.
 - Only `poca://box` can start or stop (a POST from that origin); a localhost page cannot read `poca://`.
 

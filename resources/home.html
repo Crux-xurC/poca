@@ -23,6 +23,17 @@ talk to the network as they themselves do.</p>
 <p><strong>履歴を残しません。</strong>閲覧の履歴・キャッシュ・Cookie・ページの保存領域は、窓を閉じれば消えます。</p>
 <p class="muted">Poca から起動したプログラムやターミナルで動かしたものの通信は、それぞれのプログラムのものです。</p>
 </div>
+<h2>Before closing Poca</h2>
+<p><strong>Stop the programs in box before Poca ends.</strong> Closing Poca's last window stops what it
+started; Poca ending any other way (logging out with its window open, Poca killed) leaves them
+running, holding their ports — also for the next user of this machine.
+Left over: <code>pgrep -u $USER -af &lt;the program&gt;</code> shows them and <code>pkill</code> with
+the same arguments stops them, then start Poca again. Another user's can be stopped only by that
+user or by root.</p>
+<p lang="ja"><strong>Poca を終える前に box でプログラムを止めてください。</strong>最後の窓を閉じれば止まりますが、
+窓を開いたままのログアウトなどで Poca が落ちると動き続け、ポートを掴んだままになります（このマシンの次の利用者にとっても）。
+残ったものは <code>pgrep -u $USER -af &lt;プログラム&gt;</code> で確かめ、同じ引数の <code>pkill</code> で止めてから Poca を起動し直してください。
+別のユーザーのものは、そのユーザーか root でしか止められません。</p>
 <h2>Keys</h2>
 <p><code>Ctrl+Tab</code> / <code>Ctrl+Shift+Tab</code> next / previous tab ·
 <code>Ctrl+R</code> reload · <code>Ctrl+Shift+B</code> box (bookmarks)</p>
