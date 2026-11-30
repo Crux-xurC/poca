@@ -78,3 +78,13 @@ Two core dumps from crashes before the fixes remain in `/var/lib/systemd/coredum
 4. Poca does not stop what it started when it is killed by a signal (TERM, logout); only closing the window does.
 5. The Nix-free versions of tezcatl, xipe_totec, emacs-vent and embody come last; box's rows then call them instead of
    `nix develop`.
+
+## Known limitations
+
+- **Memory pressure when another browser runs alongside Poca.** Poca is CEF (a full Chromium), so running it together with a
+  second browser (a dev's Brave/Chrome) means two Chromium instances resident at once. On 2026-11-29, during Xipe Totec threat
+  testing (another conversation), a tool session died at the exact second a Xipe Totec evaluation REPL booted, while an ordinary
+  browser was also open; memory pressure from CEF + the browser together is the most likely cause (not confirmed; no kernel OOM
+  record survived). Not fixed: lowering Poca's own footprint would be a Poca redesign, outside the thin-and-light scope. Recorded
+  so the trade-off is explicit — using a separate browser beside Poca costs memory, and a heavy moment (a REPL boot, a big page)
+  can tip a loaded machine. Workarounds: close the other browser during heavy runs, or give the machine more RAM.
