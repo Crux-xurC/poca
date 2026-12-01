@@ -14,7 +14,9 @@
 //     both programs
 //   - box's programs get LD_LIBRARY_PATH as Poca was given it: the Nix
 //     package's launcher adds Mesa for Poca's own processes only
-//     (POCA_ORIG_LD_LIBRARY_PATH, restored in src/programs.cc)
+//     (POCA_ORIG_LD_LIBRARY_PATH, restored in src/programs.cc); and no
+//     GTK_IM_MODULE_FILE when Poca was given none (the launcher sets one for
+//     Poca's own GTK, so that fcitx5 reaches it)
 //
 //   - WebSockets go through a one-shot ticket from /ticket: auth-test's page
 //     opens one; a used, expired, made-up or missing ticket is refused, and
@@ -128,8 +130,10 @@ const ticketFrom = (page, url) => page.eval(
 const FAKE = 'inherited-by-poca-must-not-leak';
 const LDPATH = path.join(tmp, 'ld-library-path-given-to-poca');
 // --no-first-run: no first-run dialog of Chromium (terms of service) in a fresh profile
+const given = { ...process.env, XDG_CONFIG_HOME: config, XDG_RUNTIME_DIR: runtime, POCA_SECRET: FAKE, LD_LIBRARY_PATH: LDPATH };
+delete given.GTK_IM_MODULE_FILE;
 const poca = spawn(POCA, [`--remote-debugging-port=${CDP}`, '--url=poca://box/', '--no-first-run'], {
-  env: { ...process.env, XDG_CONFIG_HOME: config, XDG_RUNTIME_DIR: runtime, POCA_SECRET: FAKE, LD_LIBRARY_PATH: LDPATH },
+  env: given,
   stdio: 'ignore',
 });
 const pocaExit = new Promise((res) => poca.on('exit', res));
@@ -155,6 +159,8 @@ try {
   const ld = environ(pid).filter((kv) => kv.startsWith('LD_LIBRARY_PATH='));
   check(ld.length === 1 && ld[0] === `LD_LIBRARY_PATH=${LDPATH}`, "box's programs get LD_LIBRARY_PATH as Poca was given it",
     JSON.stringify(ld));
+  check(!environ(pid).some((kv) => kv.startsWith('GTK_IM_MODULE_FILE=')), "box's programs get no GTK_IM_MODULE_FILE",
+    JSON.stringify(environ(pid).filter((kv) => kv.startsWith('GTK_IM_MODULE_FILE='))));
   check(!environ(pid).some((kv) => kv.startsWith('POCA_ORIG_')), "box's programs see no POCA_ORIG_*");
 
   // The bookmark (target=_blank: a new tab).

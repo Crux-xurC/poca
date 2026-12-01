@@ -163,6 +163,12 @@ above. After changing `POCA_CEF_DIST`, give the new hash in `flake.nix` (`nix st
 draws everything on the CPU and typing lags. The value Poca was given goes in `POCA_ORIG_LD_LIBRARY_PATH`, and box's
 programs get it back (`src/programs.cc`). Mesa covers Intel, AMD and other Mesa GPUs; NVIDIA's own driver is not covered.
 
+The launcher also sets `GTK_IM_MODULE_FILE` to a module list of the package's own (GTK 3's modules and nixpkgs'
+fcitx5-gtk, built without its GTK 4 module), because `libcef.so` loads nixpkgs' GTK, which has no fcitx5 module and does
+not see the system's; without it GTK falls back to XIM, and Japanese input shows nothing until it is committed. The module
+talks to the running fcitx5 over D-Bus. IBus is not covered (its module would bring about 750 MB more): under IBus Poca
+stays on XIM. box's programs get the given `GTK_IM_MODULE_FILE` back, as with `LD_LIBRARY_PATH`.
+
 ## Development notes
 
 - [Progress and next steps](PROGRESS.md)

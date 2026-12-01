@@ -40,6 +40,31 @@
         installPhase = builtins.replaceStrings [ "patchelf " ] [ "patchelf_present " ] old.installPhase;
       });
 
+      # Chromium reaches the input method (fcitx5, IBus) through GTK 3's IM modules. libcef.so loads
+      # nixpkgs' GTK 3, which ships no fcitx5 or IBus module and does not look in the system's
+      # /usr/lib/gtk-3.0; without one, GTK falls back to XIM (XMODIFIERS=@im=fcitx), where Chromium
+      # shows nothing while a word is being composed: the caret stays put, the text appears only on
+      # commit, and keys can land out of order. So the package carries its own module list: GTK's
+      # own modules plus nixpkgs' fcitx5-gtk, which talks to the running daemon over D-Bus (the
+      # system's daemon, whatever its distribution). The GTK here must be the one libcef.so loads
+      # (its RUNPATH), so the modules and the cache are of the same GTK. IBus is not covered: its
+      # module would bring nixpkgs' IBus with GStreamer, FFmpeg and systemd (about 750 MB more),
+      # so under IBus Poca stays on XIM. The comment lines are dropped, as they name gtk3.dev.
+      # fcitx5-gtk without its GTK 4 module: that one alone brings GTK 4 and, through it,
+      # GStreamer, PipeWire and systemd (about 500 MB). Poca needs the GTK 3 module only.
+      fcitx5Gtk3 = pkgs.fcitx5-gtk.overrideAttrs (old: {
+        cmakeFlags = (old.cmakeFlags or [ ]) ++ [ "-DENABLE_GTK4_IM_MODULE=off" ];
+        buildInputs = builtins.filter (p: p != pkgs.gtk4) old.buildInputs;
+      });
+      imModules = pkgs.runCommand "poca-gtk3-immodules" { } ''
+        mkdir -p "$out"
+        GTK_PATH= ${pkgs.gtk3.dev}/bin/gtk-query-immodules-3.0 \
+          ${pkgs.gtk3}/lib/gtk-3.0/3.0.0/immodules/*.so \
+          ${fcitx5Gtk3}/lib/gtk-3.0/3.0.0/immodules/im-fcitx5.so \
+          | grep -v '^#' > "$out/immodules.cache"
+        grep -q '"fcitx5"' "$out/immodules.cache"
+      '';
+
       poca = pkgs.stdenv.mkDerivation {
         pname = "poca";
         version = "0.1.0";
@@ -64,6 +89,9 @@
         # other Mesa GPUs; NVIDIA's own driver is not covered and stays on the CPU). The old value
         # goes in POCA_ORIG_LD_LIBRARY_PATH, and box's programs get it back (src/programs.cc), so
         # the Mesa of Poca's store does not reach the person's programs and terminals.
+        #
+        # The launcher also points GTK_IM_MODULE_FILE at imModules (above), on NixOS as well: the
+        # list must be of the GTK libcef.so loads. box's programs get the old value back the same way.
         installPhase = ''
           runHook preInstall
           mkdir -p "$out/bin"
@@ -82,6 +110,12 @@
           fi
           export LD_LIBRARY_PATH="${pkgs.mesa}/lib\''${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
         fi
+        if [ -n "\''${GTK_IM_MODULE_FILE+x}" ]; then
+          export POCA_ORIG_GTK_IM_MODULE_FILE="=\$GTK_IM_MODULE_FILE"
+        else
+          export POCA_ORIG_GTK_IM_MODULE_FILE=
+        fi
+        export GTK_IM_MODULE_FILE="${imModules}/immodules.cache"
         exec "$out/bin/.poca-wrapped" "\$@"
         EOF
           chmod +x "$out/bin/poca"

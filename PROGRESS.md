@@ -99,6 +99,17 @@ Two core dumps from crashes before the fixes remain in `/var/lib/systemd/coredum
      (Intel UHD 770): `SystemInfo.getInfo` over CDP says gpu_compositing / rasterization / webgl enabled, ANGLE on Mesa
      26.0.3 — the same as the build without Nix (on Arch's Mesa); `test/e2e_auth.mjs` (now also checking
      `LD_LIBRARY_PATH` in box's programs) all ok. NVIDIA's own driver is not covered (stays on the CPU).
+   - **The input method (2026-12-02).** With the GPU fixed, typing Japanese in Tezcatl still went wrong: nothing shown
+     while composing, the caret not moving, the text appearing only on commit, stray Latin letters. `libcef.so` loads
+     nixpkgs' GTK 3 (its RUNPATH), whose IM modules have no fcitx5 (Arch's `im-fcitx5.so` is for Arch's GTK, which it
+     does not see), so with `GTK_IM_MODULE=fcitx` GTK fell back to XIM. Now the flake builds a module list
+     (`imModules`: GTK's own modules + nixpkgs' fcitx5-gtk without its GTK 4 module, which alone would bring ~500 MB) and
+     the launcher sets `GTK_IM_MODULE_FILE` to it, always (the list must be of the GTK `libcef.so` loads), with the given
+     value in `POCA_ORIG_GTK_IM_MODULE_FILE` for box's programs. About 1 MB more in the store. IBus not covered (~750 MB
+     more). Checked on Xvfb with a private D-Bus session: with `LD_DEBUG=files`, the old package loads `im-xim.so` once
+     a text field has focus and the new one `im-fcitx5.so` + `libFcitx5GClient`; `test/e2e_auth.mjs` (now also checking
+     that box's programs get no `GTK_IM_MODULE_FILE` when Poca was given none) 42 ok. Typing with the real fcitx5 + Mozc
+     is crux's check after `nix profile upgrade poca` and a restart.
    - Changing `POCA_CEF_DIST` makes the hash in `flake.nix` fail: give it anew (`nix store prefetch-file <url>`).
    - Still open: box's rows calling Nix builds instead of `nix develop` (Possibility B: one flake pulling the sibling
      repos together), and whether `tezcatlipoca` gets a Nix variant again (Possibility A).
