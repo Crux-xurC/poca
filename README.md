@@ -151,6 +151,13 @@ home page's logo). A 2048 px icon is too large to put on an X11 window, and Chro
 The CEF sandbox is off (its SUID helper needs root to install). `CMakeLists.txt` is adapted from the CEF distribution; review
 the SDK's `LICENSE.txt` and redistribution terms before publishing builds.
 
+### With Nix
+
+`nix build` makes `result/bin/poca` (start it directly, or `nix run`). The CEF is the one `CMakeLists.txt` names
+(`POCA_CEF_DIST`), from the nixpkgs `cef-binary` package with its source swapped for that distribution's minimal archive;
+`~/.local/share/cef/` is not used. `nix develop` gives cmake and the same CEF in `$CEF_ROOT`, for a build in `build/` as
+above. After changing `POCA_CEF_DIST`, give the new hash in `flake.nix` (`nix store prefetch-file <url>`).
+
 ## Development notes
 
 - [Progress and next steps](PROGRESS.md)

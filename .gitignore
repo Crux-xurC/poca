@@ -5,3 +5,7 @@
 # design documents and the notes for agent sessions
 /CODEX.md
 /Poca — *.md
+/build-nix/
+/build-nix-pkgs/
+/result
+/result-*

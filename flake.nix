@@ -1,0 +1,105 @@
+{
+  description = "Poca — a thin CEF window for localhost development";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/6201e203d09599479a3b3450ed24fa81537ebc4e";
+
+  outputs = { self, nixpkgs }:
+    let
+      system = "x86_64-linux";
+      pkgs = import nixpkgs { inherit system; };
+
+      # The CEF distribution is the one CMakeLists.txt names (POCA_CEF_DIST), so that a build with Nix
+      # and one without are against the same CEF. Changing POCA_CEF_DIST changes the url below; the
+      # hash then fails and has to be given anew (nix store prefetch-file <url>).
+      lib = pkgs.lib;
+      cefDist =
+        let
+          lines = lib.splitString "\n" (builtins.readFile ./CMakeLists.txt);
+          found = lib.findFirst (l: builtins.match ''set\(POCA_CEF_DIST "[^"]+"\)'' l != null)
+            (throw "flake.nix: POCA_CEF_DIST not found in CMakeLists.txt") lines;
+        in
+        builtins.head (builtins.match ''set\(POCA_CEF_DIST "([^"]+)"\)'' found);
+      cefVersion = builtins.head (builtins.match "cef_binary_([^+]+)\\+.*" cefDist);
+
+      # The minimal archive is enough: it has cmake/, include/, libcef_dll/ (the wrapper Poca builds),
+      # Release/ and Resources/, but not Debug/ and tests/ (about 2 GB less than the standard one).
+      # nixpkgs' installPhase patches Release/libEGL.so and Release/libGLESv2.so, which CEF 152 no longer
+      # ships: a file that is not there is skipped.
+      cefBinary = pkgs.cef-binary.overrideAttrs (old: {
+        version = cefVersion;
+        src = pkgs.fetchurl {
+          url = "https://cef-builds.spotifycdn.com/${cefDist}_minimal.tar.bz2";
+          hash = "sha256-Jc+MlVMgYP2iLC+F3i5xug4BZtNE5nQeAGKTVlPvqU8=";
+        };
+        preInstall = (old.preInstall or "") + ''
+          patchelf_present() {
+            local f="''${!#}"
+            if [ -e "$f" ]; then patchelf "$@"; else echo "cef-binary: no $f, not patched"; fi
+          }
+        '';
+        installPhase = builtins.replaceStrings [ "patchelf " ] [ "patchelf_present " ] old.installPhase;
+      });
+
+      poca = pkgs.stdenv.mkDerivation {
+        pname = "poca";
+        version = "0.1.0";
+        src = self;
+
+        nativeBuildInputs = [ pkgs.cmake ];
+        buildInputs = [ cefBinary pkgs.libX11 pkgs.xorgproto ];
+
+        cmakeFlags = [
+          "-DCEF_ROOT=${cefBinary}"
+          "-DCMAKE_BUILD_TYPE=Release"
+        ];
+
+        # Poca and its pages are copied; CEF's files (libcef.so alone is 1.4 GB) are links into
+        # cef-binary, not a second copy. CEF finds them beside the executable either way.
+        installPhase = ''
+          runHook preInstall
+          mkdir -p "$out/bin"
+          cp -a Release/poca Release/poca_resources "$out/bin/"
+          for f in ${cefBinary}/Release/* ${cefBinary}/Resources/*; do
+            ln -s "$f" "$out/bin/''${f##*/}"
+          done
+          runHook postInstall
+        '';
+
+        meta = {
+          description = "A thin CEF window for localhost development";
+          license = pkgs.lib.licenses.mit;
+          platforms = [ "x86_64-linux" ];
+        };
+      };
+    in
+    {
+      packages.${system} = {
+        default = poca;
+        inherit poca;
+        cef-binary = cefBinary;
+      };
+
+      apps.${system}.default = {
+        type = "app";
+        program = "${poca}/bin/poca";
+      };
+
+      devShells.${system}.default = pkgs.mkShell {
+        packages = [
+          pkgs.cmake
+          pkgs.pkg-config
+          pkgs.gcc
+          cefBinary
+          pkgs.libX11
+          pkgs.xorgproto
+        ];
+
+        shellHook = ''
+          export CEF_ROOT="${cefBinary}"
+          echo "Poca development shell (${cefDist})"
+          echo "  build: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCEF_ROOT=\$CEF_ROOT"
+          echo "         cmake --build build --target poca -j2"
+        '';
+      };
+    };
+}

@@ -79,10 +79,24 @@ Two core dumps from crashes before the fixes remain in `/var/lib/systemd/coredum
 5. The Nix-free versions of tezcatl, xipe_totec, emacs-vent and embody come last; box's rows then call them instead of
    `nix develop`.
 
-6. **Poca with Nix is the repository `poca`; this is `poca_without_nix` (2026-12-01).** nixpkgs' `cef-binary` made a Nix build
-   possible (`flake.nix` in `poca`: the CEF that `CMakeLists.txt` names, from its minimal archive). This repository stays the build
-   without Nix, with CEF under `~/.local/share/cef/` as above. Whether the local working copies without Nix are still needed on this
-   machine (`~/my_app_no_nix/`) is decided after the Nix path works end to end (box's rows calling Nix builds).
+6. **Poca builds with Nix (2026-12-01).** This repository (`poca`) is Poca with Nix; the build without Nix is the repository
+   `poca_without_nix` (on this machine `~/my_app_no_nix/poca/`; here `~/my_app/poca_pre/`). `flake.nix` builds Poca against nixpkgs'
+   `cef-binary` with its source swapped for the distribution `CMakeLists.txt` names (`POCA_CEF_DIST`, now 152.0.14): the
+   flake reads that line, so a build with Nix and one without are against the same CEF. The pinned nixpkgs (`6201e203`,
+   the same as tezcatl's) carries 142.0.10 only, so the override is needed.
+   - The **minimal** archive is used: it has `cmake/`, `include/`, `libcef_dll/`, `Release/`, `Resources/` (all Poca
+     needs); the standard one adds `Debug/` and `tests/` (about 2 GB). nixpkgs' installPhase patches `libEGL.so` /
+     `libGLESv2.so`, which CEF 152 no longer ships; the flake skips a file that is not there.
+   - The package copies `poca` and `poca_resources/` only; CEF's files are symlinks into `cef-binary` (one 1.4 GB
+     `libcef.so`, not two). Together about 1.9 GB in the store.
+   - Checked: `nix build`, then `test/e2e_auth.mjs` with `POCA=result/bin/poca` on a display of its own (Xvfb): all ok.
+   - Changing `POCA_CEF_DIST` makes the hash in `flake.nix` fail: give it anew (`nix store prefetch-file <url>`).
+   - Still open: box's rows calling Nix builds instead of `nix develop` (Possibility B: one flake pulling the sibling
+     repos together), and whether `tezcatlipoca` gets a Nix variant again (Possibility A).
+   - **Possibility C — drop `~/my_app_no_nix/` on this machine (crux's idea, 2026-12-01; important).** Idea only — do
+     not delete yet. Preconditions: (1) the Nix path works end to end (box rows switched over); (2) everything here is
+     safely in its git remotes, since deleting is only recoverable by re-clone — this includes `poca` and `zoozve`, and
+     this `PROGRESS.md` (keep it committed/pushed or moved first). Removal is per-machine.
 
 ## Known limitations
 
