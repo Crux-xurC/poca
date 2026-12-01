@@ -34,6 +34,11 @@ namespace {
 
 constexpr auto kStopGrace = std::chrono::seconds(10);
 constexpr char kSecretEnv[] = "POCA_SECRET";
+// A launcher may change a variable for Poca's own processes only (the Nix
+// package adds Mesa to LD_LIBRARY_PATH outside NixOS, so the GPU process finds
+// a driver). It then sets POCA_ORIG_<NAME> to "=" + the old value, or to ""
+// when NAME was unset, and box's programs get NAME back as it was.
+constexpr char kOrigPrefix[] = "POCA_ORIG_";
 
 struct Entry {
   std::string name;
@@ -298,12 +303,26 @@ std::string Start(const std::string& name) {
     argv.push_back(const_cast<char*>(arg.c_str()));
   }
   argv.push_back(nullptr);
+  std::map<std::string, std::string> restored;  // NAME -> "=old" or ""
+  for (char** e = environ; *e; ++e) {
+    const std::string kv = *e;
+    const std::string key = kv.substr(0, kv.find('='));
+    if (key.rfind(kOrigPrefix, 0) == 0 && key.size() < kv.size()) {
+      restored[key.substr(sizeof(kOrigPrefix) - 1)] = kv.substr(key.size() + 1);
+    }
+  }
   std::vector<std::string> env_strings;
   for (char** e = environ; *e; ++e) {
     const std::string kv = *e;
     const std::string key = kv.substr(0, kv.find('='));
-    if (!entry->env.count(key) && key != kSecretEnv) {
+    if (!entry->env.count(key) && key != kSecretEnv &&
+        key.rfind(kOrigPrefix, 0) != 0 && !restored.count(key)) {
       env_strings.push_back(kv);
+    }
+  }
+  for (const auto& [key, old] : restored) {
+    if (!entry->env.count(key) && key != kSecretEnv && !old.empty()) {
+      env_strings.push_back(key + old);
     }
   }
   for (const auto& [key, value] : entry->env) {

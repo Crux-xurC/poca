@@ -90,6 +90,15 @@ Two core dumps from crashes before the fixes remain in `/var/lib/systemd/coredum
    - The package copies `poca` and `poca_resources/` only; CEF's files are symlinks into `cef-binary` (one 1.4 GB
      `libcef.so`, not two). Together about 1.9 GB in the store.
    - Checked: `nix build`, then `test/e2e_auth.mjs` with `POCA=result/bin/poca` on a display of its own (Xvfb): all ok.
+   - **The GPU outside NixOS (2026-12-02).** The first package drew on the CPU on Arch: libglvnd (in `libcef.so`'s
+     RUNPATH) looks for a driver only in `/run/opengl-driver`, ANGLE failed (`glXQueryExtensionsString returned NULL`),
+     the GPU process ran with `--use-gl=disabled` and the renderers with `--disable-gpu-compositing`, and typing in
+     Tezcatl lagged. Now `bin/poca` is a launcher that, when `/run/opengl-driver/lib` is missing, adds nixpkgs' Mesa to
+     `LD_LIBRARY_PATH` (only that is needed) and keeps the given value in `POCA_ORIG_LD_LIBRARY_PATH` (`=value`, or empty
+     when unset); `src/programs.cc` gives box's programs the old value and drops `POCA_ORIG_*`. Checked on this machine
+     (Intel UHD 770): `SystemInfo.getInfo` over CDP says gpu_compositing / rasterization / webgl enabled, ANGLE on Mesa
+     26.0.3 — the same as the build without Nix (on Arch's Mesa); `test/e2e_auth.mjs` (now also checking
+     `LD_LIBRARY_PATH` in box's programs) all ok. NVIDIA's own driver is not covered (stays on the CPU).
    - Changing `POCA_CEF_DIST` makes the hash in `flake.nix` fail: give it anew (`nix store prefetch-file <url>`).
    - Still open: box's rows calling Nix builds instead of `nix develop` (Possibility B: one flake pulling the sibling
      repos together), and whether `tezcatlipoca` gets a Nix variant again (Possibility A).

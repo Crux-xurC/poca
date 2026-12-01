@@ -12,6 +12,9 @@
 //   - an ordinary browser (headless Chromium) and a plain fetch see NG
 //   - the secret is in no log and in no file Poca leaves; closing Poca stops
 //     both programs
+//   - box's programs get LD_LIBRARY_PATH as Poca was given it: the Nix
+//     package's launcher adds Mesa for Poca's own processes only
+//     (POCA_ORIG_LD_LIBRARY_PATH, restored in src/programs.cc)
 //
 //   - WebSockets go through a one-shot ticket from /ticket: auth-test's page
 //     opens one; a used, expired, made-up or missing ticket is refused, and
@@ -123,9 +126,10 @@ const ticketFrom = (page, url) => page.eval(
 // --- run -------------------------------------------------------------------
 
 const FAKE = 'inherited-by-poca-must-not-leak';
+const LDPATH = path.join(tmp, 'ld-library-path-given-to-poca');
 // --no-first-run: no first-run dialog of Chromium (terms of service) in a fresh profile
 const poca = spawn(POCA, [`--remote-debugging-port=${CDP}`, '--url=poca://box/', '--no-first-run'], {
-  env: { ...process.env, XDG_CONFIG_HOME: config, XDG_RUNTIME_DIR: runtime, POCA_SECRET: FAKE },
+  env: { ...process.env, XDG_CONFIG_HOME: config, XDG_RUNTIME_DIR: runtime, POCA_SECRET: FAKE, LD_LIBRARY_PATH: LDPATH },
   stdio: 'ignore',
 });
 const pocaExit = new Promise((res) => poca.on('exit', res));
@@ -148,6 +152,10 @@ try {
   check(secret !== FAKE, "auth-test's secret is Poca's own, not the inherited one");
   const cpid = execFileSync('ss', ['-Hltnp', `sport = :${CONTROL}`]).toString().match(/pid=(\d+)/)?.[1];
   check(!environ(cpid).some((kv) => kv.startsWith('POCA_SECRET=')), 'control has no POCA_SECRET');
+  const ld = environ(pid).filter((kv) => kv.startsWith('LD_LIBRARY_PATH='));
+  check(ld.length === 1 && ld[0] === `LD_LIBRARY_PATH=${LDPATH}`, "box's programs get LD_LIBRARY_PATH as Poca was given it",
+    JSON.stringify(ld));
+  check(!environ(pid).some((kv) => kv.startsWith('POCA_ORIG_')), "box's programs see no POCA_ORIG_*");
 
   // The bookmark (target=_blank: a new tab).
   await box.eval(`(async () => {

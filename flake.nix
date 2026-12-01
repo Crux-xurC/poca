@@ -55,13 +55,36 @@
 
         # Poca and its pages are copied; CEF's files (libcef.so alone is 1.4 GB) are links into
         # cef-binary, not a second copy. CEF finds them beside the executable either way.
+        #
+        # bin/poca is a launcher for the real executable (bin/.poca-wrapped). libcef.so finds
+        # libglvnd through its RUNPATH, but libglvnd looks for a driver only in /run/opengl-driver,
+        # which exists on NixOS alone; elsewhere ANGLE fails ("glXQueryExtensionsString returned
+        # NULL") and Chromium draws and composites everything on the CPU, slow enough to make typing
+        # lag. So outside NixOS the launcher puts nixpkgs' Mesa on LD_LIBRARY_PATH (Intel / AMD /
+        # other Mesa GPUs; NVIDIA's own driver is not covered and stays on the CPU). The old value
+        # goes in POCA_ORIG_LD_LIBRARY_PATH, and box's programs get it back (src/programs.cc), so
+        # the Mesa of Poca's store does not reach the person's programs and terminals.
         installPhase = ''
           runHook preInstall
           mkdir -p "$out/bin"
-          cp -a Release/poca Release/poca_resources "$out/bin/"
+          cp -a Release/poca_resources "$out/bin/"
+          cp -a Release/poca "$out/bin/.poca-wrapped"
           for f in ${cefBinary}/Release/* ${cefBinary}/Resources/*; do
             ln -s "$f" "$out/bin/''${f##*/}"
           done
+          cat > "$out/bin/poca" <<EOF
+        #!${pkgs.runtimeShell}
+        if [ ! -e /run/opengl-driver/lib ]; then
+          if [ -n "\''${LD_LIBRARY_PATH+x}" ]; then
+            export POCA_ORIG_LD_LIBRARY_PATH="=\$LD_LIBRARY_PATH"
+          else
+            export POCA_ORIG_LD_LIBRARY_PATH=
+          fi
+          export LD_LIBRARY_PATH="${pkgs.mesa}/lib\''${LD_LIBRARY_PATH:+:\$LD_LIBRARY_PATH}"
+        fi
+        exec "$out/bin/.poca-wrapped" "\$@"
+        EOF
+          chmod +x "$out/bin/poca"
           runHook postInstall
         '';
 

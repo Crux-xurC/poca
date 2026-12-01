@@ -158,6 +158,11 @@ the SDK's `LICENSE.txt` and redistribution terms before publishing builds.
 `~/.local/share/cef/` is not used. `nix develop` gives cmake and the same CEF in `$CEF_ROOT`, for a build in `build/` as
 above. After changing `POCA_CEF_DIST`, give the new hash in `flake.nix` (`nix store prefetch-file <url>`).
 
+`bin/poca` of the package is a launcher for the real executable (`bin/.poca-wrapped`). Outside NixOS (no
+`/run/opengl-driver`) it puts nixpkgs' Mesa on `LD_LIBRARY_PATH`, so the GPU process finds a driver; without it Chromium
+draws everything on the CPU and typing lags. The value Poca was given goes in `POCA_ORIG_LD_LIBRARY_PATH`, and box's
+programs get it back (`src/programs.cc`). Mesa covers Intel, AMD and other Mesa GPUs; NVIDIA's own driver is not covered.
+
 ## Development notes
 
 - [Progress and next steps](PROGRESS.md)
