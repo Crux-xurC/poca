@@ -1,6 +1,6 @@
 # Poca progress and next steps
 
-Updated: 2026-10-24
+Updated: 2026-12-01
 
 ## Current state
 
@@ -78,6 +78,11 @@ Two core dumps from crashes before the fixes remain in `/var/lib/systemd/coredum
 4. Poca does not stop what it started when it is killed by a signal (TERM, logout); only closing the window does.
 5. The Nix-free versions of tezcatl, xipe_totec, emacs-vent and embody come last; box's rows then call them instead of
    `nix develop`.
+
+6. **Poca with Nix is the repository `poca`; this is `poca_without_nix` (2026-12-01).** nixpkgs' `cef-binary` made a Nix build
+   possible (`flake.nix` in `poca`: the CEF that `CMakeLists.txt` names, from its minimal archive). This repository stays the build
+   without Nix, with CEF under `~/.local/share/cef/` as above. Whether the local working copies without Nix are still needed on this
+   machine (`~/my_app_no_nix/`) is decided after the Nix path works end to end (box's rows calling Nix builds).
 
 ## Known limitations
 
